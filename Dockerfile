@@ -1,13 +1,23 @@
-FROM --platform=linux/amd64 nginx:alpine
+FROM node:22-bookworm-slim
 
-# Copy custom Nginx config
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    curl \
+    git \
+    bash \
+    ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
-# Copy your static files
-COPY terminal.html /usr/share/nginx/html/terminal.html
-COPY embed.js /usr/share/nginx/html/embed.js
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY tsconfig.json server.ts ./
+RUN npm run build
 
-# Render default port
-EXPOSE 10000
+RUN mkdir -p /workspace
 
-CMD ["nginx", "-g", "daemon off;"]
+ENV HOST=0.0.0.0
+ENV WORKSPACE_ROOT=/workspace
+EXPOSE 8080
+
+CMD ["node", "dist/server.js"]
