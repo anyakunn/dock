@@ -1,0 +1,13 @@
+FROM --platform=linux/amd64 nginx:alpine
+
+# Copy custom Nginx config
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+# Copy your static files
+COPY preview.html /usr/share/nginx/html/preview.html
+COPY embed.js /usr/share/nginx/html/embed.js
+
+# Render default port
+EXPOSE 10000
+
+CMD ["nginx", "-g", "daemon off;"]
