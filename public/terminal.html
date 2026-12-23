@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code · Web Terminal</title>
+<style>
+  :root{--bg:#0b0d10;--panel:#10141a;--line:#1e252e;--fg:#d7dde5;--dim:#6b7683;--acc:#d97757;--ok:#7ee787;--err:#ff7b72;--link:#79c0ff;--warn:#e3b341;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:13.5px/1.5 var(--mono)}
+  body{display:flex;flex-direction:column}
+  header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  .logo{color:var(--acc);font-weight:700;letter-spacing:.2px}
+  .badge{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;color:var(--dim)}
+  .badge.ok{color:var(--ok);border-color:#274a30}.badge.warn{color:var(--warn);border-color:#4d3f12}.badge.bad{color:var(--err);border-color:#5a2420}
+  .sp{flex:1}
+  button,.btn{font:inherit;background:#161c24;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
+  button:hover{border-color:var(--acc);color:#fff}
+  main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  #term{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+  #out{flex:1;overflow:auto;padding:12px 14px;scroll-behavior:smooth}
+  .ln{white-space:pre-wrap;word-break:break-word;margin:1px 0}
+  .cmd{color:var(--acc);margin-top:8px}
+  .dim{color:var(--dim)}.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}.ai{color:#f0e6dd}
+  .tool{color:var(--link)} .res{color:var(--dim);padding-left:14px}
+  .row{display:flex;gap:8px;padding:1px 4px;border-radius:4px;cursor:pointer}
+  .row:hover{background:#18202a}.row .i{color:var(--acc);min-width:3.2ch;text-align:right}.row .t{color:var(--link)}.row .h{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  pre.blk{margin:4px 0;padding:8px 10px;background:#0d1117;border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;word-break:break-word;max-height:380px;overflow:auto}
+  img.inline{max-width:100%;border:1px solid var(--line);border-radius:6px;margin:4px 0;cursor:zoom-in}
+  #pf{display:flex;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);background:var(--panel)}
+  #pf .ps{color:var(--acc);font-weight:700}
+  #in{flex:1;background:transparent;border:0;outline:0;color:#fff;font:inherit;caret-color:var(--acc)}
+  .spin::after{content:"⠋";animation:sp .8s steps(1) infinite}
+  @keyframes sp{12.5%{content:"⠙"}25%{content:"⠹"}37.5%{content:"⠸"}50%{content:"⠼"}62.5%{content:"⠴"}75%{content:"⠦"}87.5%{content:"⠧"}}
+  #view{display:flex;flex-direction:column;min-height:0;background:#0a0c0f}
+  #bar{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);background:var(--panel)}
+  #url{flex:1;min-width:0;background:#0b0d10;border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:4px 10px;font:inherit}
+  #url:focus{outline:1px solid var(--acc)}
+  #title{padding:4px 10px;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
+  #stage{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:10px}
+  #shot{max-width:100%;border:1px solid var(--line);border-radius:6px;display:none;background:#fff}
+  #ph{margin:auto;text-align:center;color:var(--dim);max-width:34ch}
+  #ph b{color:var(--acc);display:block;font-size:30px;margin-bottom:6px}
+  #chips{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);flex-wrap:wrap;background:var(--panel)}
+  dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(520px,92vw)}
+  dialog::backdrop{background:#000a}
+  dialog label{display:block;margin:10px 0 3px;color:var(--dim);font-size:12px}
+  dialog input{width:100%;background:#0b0d10;border:1px solid var(--line);border-radius:6px;color:var(--fg);padding:6px 9px;font:inherit}
+  dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:16px 0 0}
+  @media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 34vh}#term{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">◆ claude-code<span class="dim">·web</span></span>
+  <span class="badge" id="b-engine">engine …</span>
+  <span class="badge" id="b-agent">agent …</span>
+  <span class="badge" id="b-api" title="backend"></span>
+  <span class="sp"></span>
+  <button id="b-new" title="new session">＋ new</button>
+  <button id="b-set" title="settings">⚙ settings</button>
+</header>
+
+<main>
+  <section id="term">
+    <div id="out" aria-live="polite"></div>
+    <form id="pf" autocomplete="off">
+      <span class="ps">❯</span>
+      <input id="in" spellcheck="false" autocapitalize="off" autofocus placeholder="goto example.com   ·   or just ask: find the top story on news.ycombinator.com">
+    </form>
+  </section>
+
+  <section id="view">
+    <form id="bar"><button type="button" id="v-back">◀</button><button type="button" id="v-fwd">▶</button><button type="button" id="v-rel">⟳</button>
+      <input id="url" placeholder="https://" spellcheck="false"></form>
+    <div id="title">—</div>
+    <div id="stage">
+      <div id="ph"><b>◆</b>Live browser viewport.<br>Run <span class="ok">goto example.com</span> and the page renders here.</div>
+      <img id="shot" alt="browser viewport">
+    </div>
+    <div id="chips">
+      <button data-c="screenshot">📷 screenshot</button><button data-c="text">📄 text</button><button data-c="links">🔗 links</button>
+      <button data-c="elements">🎯 elements</button><button data-c="scroll down">↓ scroll</button><button data-c="status">ℹ status</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="df">
+    <b style="color:var(--acc)">Settings</b>
+    <label>Backend URL (any origin — CORS is open)</label><input id="s-api" placeholder="https://your-space.hf.space">
+    <label>Access token (only if the server sets CC_ACCESS_TOKEN)</label><input id="s-token" type="password">
+    <label>Anthropic API key (kept in this browser, sent per request, never stored on the server)</label><input id="s-key" type="password" placeholder="sk-ant-…">
+    <label>Model override (optional)</label><input id="s-model" placeholder="claude-sonnet-4-5">
+    <menu><button value="cancel">Cancel</button><button value="ok" id="s-save">Save</button></menu>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const LS = window.localStorage;
+  const qs = new URLSearchParams(location.search);
+  const rid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^a-zA-Z0-9-]/g, "");
+  if (qs.get("api")) LS.cc_api = qs.get("api");
+  const cfg = {
+    api: (LS.cc_api || (location.protocol.startsWith("http") ? location.origin : "http://localhost:3000")).replace(/\/$/, ""),
+    token: LS.cc_token || "", key: LS.cc_key || "", model: LS.cc_model || "",
+  };
+  let sid = LS.cc_sid || (LS.cc_sid = rid());
+
+  const out = $("#out"), inp = $("#in");
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const add = (n) => { out.appendChild(n); out.scrollTop = out.scrollHeight; return n; };
+  const line = (t, c) => add(el("div", "ln " + (c || ""), t));
+  const block = (t) => add(el("pre", "blk", t));
+
+  /* ── network ── */
+  const hdr = () => { const h = { "content-type": "application/json" }; if (cfg.token) h["x-cc-token"] = cfg.token; if (cfg.key) h["x-anthropic-key"] = cfg.key; return h; };
+  const post = (path, body, signal) => fetch(cfg.api + path, { method: "POST", headers: hdr(), body: JSON.stringify(body), signal });
+
+  /* ── viewport ── */
+  let curUrl = "";
+  const setPage = (p) => { if (!p) return; curUrl = p.url; if (document.activeElement !== $("#url")) $("#url").value = p.url === "about:blank" ? "" : p.url; $("#title").textContent = p.title || p.url || "—"; };
+  const setShot = (b64) => { if (!b64) return; const s = $("#shot"); s.src = "data:image/jpeg;base64," + b64; s.style.display = "block"; $("#ph").style.display = "none"; };
+
+  /* ── rendering of server results ── */
+  function render(o) {
+    if (!o) return;
+    setPage(o.page); if (o.preview) setShot(o.preview);
+    const ms = o.ms != null ? ` ${o.ms}ms` : "";
+    switch (o.type) {
+      case "error": line("✖ " + o.text, "err"); break;
+      case "links":
+        if (!o.data.length) line("(no links)", "dim");
+        o.data.forEach((l) => { const r = el("div", "row"); r.append(el("span", "i", l.index), el("span", "t", l.text), el("span", "h", l.href)); r.onclick = () => submit("goto " + l.href); add(r); });
+        break;
+      case "elements":
+        if (!o.data.length) line("(no interactive elements)", "dim");
+        o.data.forEach((e) => { const r = el("div", "row"); r.append(el("span", "i", e.index), el("span", "t", `<${e.tag}${e.kind ? " " + e.kind : ""}>`), el("span", "h", e.label));
+          r.onclick = () => { if (e.tag === "input" || e.tag === "textarea") { inp.value = `type ${e.index} "" --enter`; inp.focus(); const p = inp.value.indexOf('""') + 1; inp.setSelectionRange(p, p); } else submit("click " + e.index); }; add(r); });
+        break;
+      case "image": { const i = el("img", "inline"); i.src = "data:image/jpeg;base64," + o.image; i.onclick = () => window.open(i.src); add(i); setShot(o.image); break; }
+      case "json": block(o.text || JSON.stringify(o.data, null, 2)); break;
+      default:
+        if (o.text && o.text.length > 300 || (o.text || "").includes("\n\n")) block(o.text); else line("✔ " + (o.text || "ok"), "ok");
+    }
+    if (o.type !== "error") line(`⎿${ms}`, "dim");
+  }
+
+  /* ── commands ── */
+  const REMOTE = new Set(["goto","open","go","visit","navigate","text","read","cat","html","title","links","elements","ls","els","screenshot","shot","snap","ss","click","type","press","key","eval","js","back","forward","reload","refresh","wait","sleep","scroll","engine","status","reset","history"]);
+  const NAMES = [...REMOTE, "ask", "help", "clear", "settings", "new"];
+  const HELP = `Browser commands (run on the server's Chromium / lite engine)
+  goto <url>                 navigate           back | forward | reload
+  text [max]                 visible page text  html [max]   raw HTML
+  links                      list hyperlinks (click a row to open it)
+  elements                   interactive elements with indexes (click a row)
+  click <index|selector|text>
+  type <index|selector|label> "text" [--enter]
+  press <Key>                scroll up|down|top|bottom     wait <ms|selector>
+  screenshot [full]          eval <js>        title
+  engine [auto|playwright|lite]   status   history   reset
+Agent
+  ask <anything>  or just type a sentence – Claude drives the browser with tools
+Terminal
+  help · clear · new (fresh session) · settings   ↑/↓ history · Tab complete · Ctrl+L clear · Ctrl+C stop`;
+
+  const local = {
+    help: () => block(HELP),
+    clear: () => { out.textContent = ""; },
+    settings: () => openSettings(),
+    new: () => { fetch(cfg.api + "/api/sessions/" + sid, { method: "DELETE", headers: hdr() }).catch(() => {}); sid = LS.cc_sid = rid(); out.textContent = ""; line("◆ new session " + sid.slice(0, 8), "ok"); setShot(null); $("#shot").style.display = "none"; $("#ph").style.display = ""; $("#title").textContent = "—"; $("#url").value = ""; },
+  };
+
+  let busy = null;
+  const spinner = (msg) => { const d = add(el("div", "ln dim")); d.innerHTML = '<span class="spin"></span> '; d.append(document.createTextNode(msg)); return d; };
+
+  async function exec(command) {
+    const sp = spinner("running…");
+    try {
+      const r = await post("/api/exec", { sessionId: sid, command });
+      const j = await r.json().catch(() => ({}));
+      sp.remove();
+      if (r.status === 401) return line("✖ 401 – set the access token in Settings", "err");
+      if (j.out) render(j.out); else line("✖ " + (j.error || "request failed"), "err");
+    } catch (e) { sp.remove(); netError(e); }
+  }
+
+  async function agent(prompt) {
+    const ac = new AbortController(); busy = ac;
+    const sp = spinner("thinking…  (Ctrl+C to stop)");
+    try {
+      const r = await post("/api/agent", { sessionId: sid, prompt, model: cfg.model || undefined }, ac.signal);
+      if (!r.ok || !r.body) { sp.remove(); const j = await r.json().catch(() => ({})); return line("✖ " + (j.error || r.status), "err"); }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          const d = chunk.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+          if (!d) continue; const ev = JSON.parse(d);
+          sp.remove(); // re-added below so the spinner stays last
+          if (ev.type === "text") { line("◆ " + ev.text, "ai"); }
+          else if (ev.type === "tool") { line("⏺ " + ev.name + " " + Object.values(ev.input).map((v) => JSON.stringify(v)).join(" ").slice(0, 160), "tool"); }
+          else if (ev.type === "result") { setPage(ev.page); setShot(ev.preview); line("  ⎿ " + (ev.summary || "").replace(/\s+/g, " ").slice(0, 220), ev.error ? "err" : "res"); }
+          else if (ev.type === "error") { line("✖ " + ev.message, "err"); }
+          else if (ev.type === "done") { line("✔ done", "ok"); }
+          if (ev.type !== "done" && ev.type !== "error") out.appendChild(sp);
+        }
+      }
+    } catch (e) { if (e.name === "AbortError") line("⏹ stopped", "warn"); else netError(e); }
+    sp.remove(); busy = null;
+  }
+
+  function netError(e) {
+    line("✖ cannot reach backend at " + cfg.api, "err");
+    line("  " + e.message + " — check Settings → Backend URL (and that the server allows your origin).", "dim");
+  }
+
+  const hist = JSON.parse(LS.cc_hist || "[]"); let hi = hist.length;
+  async function submit(text) {
+    const l = text.trim(); if (!l) return;
+    if (hist[hist.length - 1] !== l) hist.push(l); hist.splice(0, hist.length - 200); LS.cc_hist = JSON.stringify(hist); hi = hist.length;
+    line("❯ " + l, "cmd");
+    const w = l.split(/\s+/)[0].toLowerCase().replace(/^\//, ""), rest = l.slice(l.indexOf(w) + w.length).trim();
+    if (local[w]) return local[w](rest);
+    if (busy) return line("agent is busy – Ctrl+C to stop it first", "warn");
+    if (w === "ask") return agent(rest);
+    if (REMOTE.has(w)) return exec(l.replace(/^\//, ""));
+    return agent(l);
+  }
+
+  $("#pf").addEventListener("submit", (e) => { e.preventDefault(); const v = inp.value; inp.value = ""; submit(v); });
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp") { e.preventDefault(); if (hi > 0) inp.value = hist[--hi]; }
+    else if (e.key === "ArrowDown") { e.preventDefault(); inp.value = hi < hist.length - 1 ? hist[++hi] : (hi = hist.length, ""); }
+    else if (e.key === "Tab") { e.preventDefault(); const v = inp.value; if (v && !v.includes(" ")) { const m = NAMES.filter((n) => n.startsWith(v)); if (m.length === 1) inp.value = m[0] + " "; else if (m.length) line(m.join("  "), "dim"); } }
+    else if (e.ctrlKey && e.key === "l") { e.preventDefault(); local.clear(); }
+    else if (e.ctrlKey && e.key === "c") { if (busy) { e.preventDefault(); busy.abort(); } else inp.value = ""; }
+  });
+  document.addEventListener("click", (e) => { if (!getSelection().toString() && !e.target.closest("dialog,button,input")) inp.focus(); });
+
+  /* viewport controls */
+  $("#bar").addEventListener("submit", (e) => { e.preventDefault(); submit("goto " + $("#url").value); });
+  $("#v-back").onclick = () => submit("back"); $("#v-fwd").onclick = () => submit("forward"); $("#v-rel").onclick = () => submit("reload");
+  document.querySelectorAll("#chips button").forEach((b) => (b.onclick = () => submit(b.dataset.c)));
+  $("#shot").onclick = () => window.open($("#shot").src);
+
+  /* settings */
+  function openSettings() { $("#s-api").value = cfg.api; $("#s-token").value = cfg.token; $("#s-key").value = cfg.key; $("#s-model").value = cfg.model; $("#dlg").showModal(); }
+  $("#b-set").onclick = openSettings; $("#b-new").onclick = () => submit("new");
+  $("#df").addEventListener("submit", (e) => {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    cfg.api = $("#s-api").value.trim().replace(/\/$/, "") || cfg.api; cfg.token = $("#s-token").value; cfg.key = $("#s-key").value.trim(); cfg.model = $("#s-model").value.trim();
+    LS.cc_api = cfg.api; LS.cc_token = cfg.token; LS.cc_key = cfg.key; LS.cc_model = cfg.model;
+    setTimeout(boot, 50);
+  });
+
+  /* boot */
+  const badge = (id, text, cls) => { const b = $(id); b.textContent = text; b.className = "badge " + (cls || ""); };
+  async function boot() {
+    badge("#b-api", cfg.api.replace(/^https?:\/\//, ""));
+    try {
+      const s = await (await fetch(cfg.api + "/api/status", { headers: hdr() })).json();
+      const pw = s.engine.playwright;
+      badge("#b-engine", pw ? "● chromium (playwright)" : "● lite (no chromium)", pw ? "ok" : "warn");
+      badge("#b-agent", s.agent.serverKey || cfg.key ? "agent ready · " + (cfg.model || s.agent.model) : "agent: add API key", s.agent.serverKey || cfg.key ? "ok" : "warn");
+      if (!out.dataset.booted) {
+        out.dataset.booted = 1;
+        line("◆ Claude Code · browser terminal", "ok");
+        line(`  backend ${cfg.api} · session ${sid.slice(0, 8)} · engine ${pw ? "Playwright/Chromium" : "lite (fetch)"} · db ${s.persistence ? "on" : "off"}${s.authRequired ? " · token required" : ""}`, "dim");
+        if (!pw && s.engine.reason) line("  " + s.engine.reason, "dim");
+        line("  type `help` for commands, or describe a task in plain English.", "dim");
+      }
+    } catch (e) {
+      badge("#b-engine", "● offline", "bad"); badge("#b-agent", "agent —");
+      if (!out.dataset.booted) { out.dataset.booted = 1; line("◆ Claude Code · browser terminal", "ok"); netError(e); line("  Open ⚙ settings and enter your backend URL.", "dim"); }
+    }
+  }
+  boot();
+
+  // optional parent-window control (used by embed.js): postMessage({cc:"run", command:"goto example.com"})
+  window.addEventListener("message", (e) => { if (e.data && e.data.cc === "run" && typeof e.data.command === "string") submit(e.data.command); });
+})();
+</script>
+</body>
+</html>
