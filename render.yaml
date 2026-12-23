@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: tools-host
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: WORKSPACE_ROOT
+        value: /workspace
+      - key: TOOLS_API_KEY
+        generateValue: true
