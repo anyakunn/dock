@@ -4,7 +4,7 @@ FROM --platform=linux/amd64 nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Copy your static files
-COPY preview.html /usr/share/nginx/html/preview.html
+COPY preview.html /usr/share/nginx/html/terminal.html
 COPY embed.js /usr/share/nginx/html/embed.js
 
 # Render default port
